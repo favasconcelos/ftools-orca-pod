@@ -7,6 +7,7 @@
   "scripts": {
     "build": "tsdown -F panel -F worker",
     "build:watch": "tsdown -F panel -F worker --watch",
+    "types:sync": "orca plugin types . && rm -rf types/orca && cp -R .orca/types types/orca",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "typecheck": "tsc -p .",

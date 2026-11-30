@@ -10,6 +10,7 @@ src/worker/   non-UI: runs in Orca's Node worker (`main`). Services call the hos
 src/panel/    UI: runs in Orca's hidden panel module (`entry`). Components live in components/.
 tests/        mirrors src/ one to one (*.spec.ts); tests/fixtures/ holds shared builders
 dist/         build output, committed
+types/orca/   Orca's plugin typings, vendored so CI can typecheck and build; refresh with `npm run types:sync`
 ```
 
 Files are kebab-case with a role suffix (`-service`, `-component`, `-section`, `-page`, `-action`). Imports use the `@/` alias for `src/` and `~/` for `tests/`; relative imports are only for same-directory siblings (Biome rejects `../`).
@@ -39,6 +40,7 @@ npm run check        # orca plugin check . (smoke-renders dist/panel.js)
 npm run validate     # orca plugin validate .
 npm run verify       # all of the above, in order
 npm run build:watch  # rebuild dist/ on change
+npm run types:sync   # regenerate types/orca from the installed Orca (do this after upgrading Orca)
 npm run dev          # build, then orca plugin dev watch . (asks for approval)
 ```
 

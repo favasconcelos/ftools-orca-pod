@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
   "extends": ["@favasconcelos/biome-config/base", "@favasconcelos/biome-config/lib"],
-  "files": { "includes": ["**", "!.orca", "!dist", "!compiled-tests", "!node_modules", "!.github/brand"] },
+  "files": { "includes": ["**", "!.orca", "!dist", "!compiled-tests", "!node_modules", "!.github/brand", "!types"] },
   "linter": {
     "rules": {
       "style": {

@@ -1,5 +1,5 @@
 {
-  "extends": "./.orca/types/tsconfig.json",
+  "extends": "./types/orca/tsconfig.json",
   "compilerOptions": {
     "noUncheckedIndexedAccess": true,
     "noUnusedLocals": true,
