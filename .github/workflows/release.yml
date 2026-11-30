@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Tag matches the manifest and package versions
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          manifest="$(node -p "require('./orca-plugin.json').version")"
+          package="$(node -p "require('./package.json').version")"
+          test "$version" = "$manifest" || { echo "Tag $version != orca-plugin.json $manifest"; exit 1; }
+          test "$version" = "$package" || { echo "Tag $version != package.json $package"; exit 1; }
+
+      - name: Every store image the manifest names exists
+        run: |
+          node -e "
+            const fs = require('fs');
+            const m = require('./orca-plugin.json');
+            const files = [m.icon, m.cover?.path, ...(m.screenshots ?? []).map((s) => s.path)].filter(Boolean);
+            const missing = files.filter((f) => !fs.existsSync(f));
+            if (missing.length) { console.error('Missing: ' + missing.join(', ')); process.exit(1); }
+          "
+
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
+      - name: dist/ matches src/
+        run: git diff --exit-code -- dist
+
+      - name: Release notes from CHANGELOG.md
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          awk -v v="$version" '
+            $0 ~ "^## \\[" v "\\]" { found = 1; next }
+            found && /^## \[/ { exit }
+            found && /^\[[^]]+\]: / { next }
+            found { print }
+          ' CHANGELOG.md > release-notes.md
+          test -s release-notes.md || { echo "No CHANGELOG.md section for $version"; exit 1; }
+
+      - uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3.0.5
+        with:
+          body_path: release-notes.md

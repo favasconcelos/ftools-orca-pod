@@ -1,0 +1,29 @@
+{
+  "name": "ftools-orca-pod",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Orca plugin: right-sidebar dashboard of every running agent.",
+  "scripts": {
+    "build": "tsdown -F panel -F worker",
+    "build:watch": "tsdown -F panel -F worker --watch",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "tsc -p .",
+    "test": "npm run build:tests && orca plugin test .",
+    "check": "orca plugin check .",
+    "validate": "orca plugin validate .",
+    "verify": "npm run lint && npm run typecheck && npm run test && npm run build && npm run check && npm run validate",
+    "dev": "npm run build && orca plugin dev watch .",
+    "build:tests": "tsdown -F tests"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.8",
+    "@favasconcelos/biome-config": "3.0.0",
+    "tsdown": "0.23.7",
+    "typescript": "7.0.2"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

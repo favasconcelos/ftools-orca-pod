@@ -1,0 +1,25 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "extends": ["@favasconcelos/biome-config/base", "@favasconcelos/biome-config/lib"],
+  "files": { "includes": ["**", "!.orca", "!dist", "!compiled-tests", "!node_modules", "!.github/brand"] },
+  "linter": {
+    "rules": {
+      "style": {
+        "noNonNullAssertion": "error",
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [{ "group": ["../*"], "message": "Use the @/ or ~/ alias; relative imports are for same-directory siblings only." }]
+          }
+        },
+        "useExportType": "error"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "assist": { "actions": { "source": { "useSortedKeys": "off" } } },
+      "includes": ["**/orca-plugin.json", "**/tsconfig.json"]
+    }
+  ]
+}

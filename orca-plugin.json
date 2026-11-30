@@ -1,0 +1,120 @@
+{
+  "manifestVersion": 2,
+  "id": "pod",
+  "name": "Pod",
+  "version": "1.0.0",
+  "description": "A right-sidebar dashboard of every running agent: see what needs you, what is running and what is done, and jump to it in one click.",
+  "author": {
+    "name": "Felipe Vasconcelos",
+    "url": "https://github.com/favasconcelos"
+  },
+  "repository": "https://github.com/favasconcelos/ftools-orca-pod",
+  "license": "MIT",
+  "homepage": "https://github.com/favasconcelos/ftools-orca-pod",
+  "icon": "assets/icon.png",
+  "engines": {
+    "orca": ">=1.4.260"
+  },
+  "execution": "trusted-worker",
+  "pluginApi": 1,
+  "main": "dist/worker.js",
+  "contributes": {
+    "panels": [
+      {
+        "id": "pod",
+        "title": "Pod",
+        "icon": "bot",
+        "entry": "dist/panel.js",
+        "ui": "components"
+      }
+    ],
+    "commands": [
+      {
+        "id": "pod.toggle",
+        "title": "Toggle right sidebar",
+        "action": "sidebar.right.toggle"
+      }
+    ],
+    "events": [
+      {
+        "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.created"
+      },
+      {
+        "on": "workspace.removed"
+      }
+    ],
+    "statusBarItems": [
+      {
+        "id": "summary",
+        "text": "Agents",
+        "icon": "agent",
+        "command": "pod.toggle"
+      }
+    ],
+    "settings": [
+      {
+        "key": "notifyAttention",
+        "title": "Notify when an agent needs you",
+        "description": "Show a desktop notification when an agent becomes blocked or starts waiting.",
+        "type": "boolean",
+        "default": true
+      },
+      {
+        "key": "notifyDone",
+        "title": "Notify when an agent finishes",
+        "type": "boolean",
+        "default": false
+      }
+    ]
+  },
+  "capabilities": [
+    {
+      "kind": "agent:read"
+    },
+    {
+      "kind": "workspace:read"
+    },
+    {
+      "kind": "workspace:write"
+    },
+    {
+      "kind": "notifications:show"
+    },
+    {
+      "kind": "settings:own"
+    }
+  ],
+  "cover": {
+    "path": "images/cover.png",
+    "alt": "The Pod panel in Orca's right sidebar, listing agents grouped as Needs you, Running and Done, next to the ftools mark and the name pod."
+  },
+  "screenshots": [
+    {
+      "path": "images/screenshot-overview.png",
+      "alt": "The Pod panel with seven agents grouped as Needs you, Running and Done, each cluster under its project name.",
+      "caption": "Every agent, one list",
+      "theme": "dark"
+    },
+    {
+      "path": "images/screenshot-needs-you.png",
+      "alt": "The Pod panel on the Needs you tab, showing one blocked and one waiting agent.",
+      "caption": "See what needs you first",
+      "theme": "dark"
+    },
+    {
+      "path": "images/screenshot-light.png",
+      "alt": "The Pod panel in Orca's light theme with all agents listed.",
+      "caption": "Follows your Orca theme",
+      "theme": "light"
+    },
+    {
+      "path": "images/screenshot-running.png",
+      "alt": "The Pod panel on the Running tab, showing three working agents grouped by project.",
+      "caption": "Narrow it down",
+      "theme": "light"
+    }
+  ]
+}
