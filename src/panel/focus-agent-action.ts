@@ -13,6 +13,7 @@ import { failureAtom } from './panel-atoms';
 export async function focusAgent(row: AgentRow): Promise<void> {
   try {
     await plugin.request('agents.focus', {
+      tabSessionId: row.tabSessionId,
       terminalId: row.terminalId,
       workspaceId: row.workspaceId,
     });

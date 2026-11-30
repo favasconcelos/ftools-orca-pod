@@ -5,6 +5,7 @@ export const WORKSPACE: WorkspaceMeta = {
   branch: 'feat/x',
   id: 'w1',
   name: 'api',
+  path: '/work/api',
   project: 'shop',
 };
 
@@ -23,6 +24,7 @@ export function makeRow(key: string, state: AgentState, at: number): AgentRow {
     project: WORKSPACE.project,
     state,
     stateStartedAt: at,
+    tabSessionId: null,
     task: null,
     terminalId: key,
     title: key,

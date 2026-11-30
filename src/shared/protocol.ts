@@ -7,6 +7,8 @@ export type AgentRow = {
   project: string | null;
   branch: string | null;
   terminalId: string | null;
+  /** The OpenCode session this row stands for, when it is one tab of a terminal; null otherwise. */
+  tabSessionId: string | null;
   title: string | null;
   agent: string | null;
   state: AgentState;
@@ -25,7 +27,7 @@ declare module 'orca' {
     /** Every agent across all workspaces; loads them first when the worker has none yet. */
     'agents.snapshot': { output: Snapshot };
     'agents.focus': {
-      input: { terminalId: string | null; workspaceId: string };
+      input: { terminalId: string | null; workspaceId: string; tabSessionId: string | null };
       output: { focused: boolean };
     };
   }

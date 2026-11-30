@@ -1,3 +1,8 @@
+import { execFile } from "node:child_process";
+import { readFile } from "node:fs/promises";
+import { homedir } from "node:os";
+import { join } from "node:path";
+import { promisify } from "node:util";
 // src/shared/agent-state.ts
 /**
 * Buckets an agent state; `blocked` and `waiting` both mean the agent needs a person.
@@ -28,6 +33,7 @@ function toRows(workspace, agents) {
 			project: workspace.project,
 			state: agent.state,
 			stateStartedAt: agent.stateStartedAt,
+			tabSessionId: null,
 			task: agent.task?.title ?? null,
 			terminalId: agent.terminalId,
 			title: agent.title,
@@ -35,6 +41,24 @@ function toRows(workspace, agents) {
 			workspaceName: workspace.name
 		};
 	});
+}
+/**
+* Splits one terminal row into a row per OpenCode tab. The tabs share the terminal, so
+* pressing any of them focuses it.
+* @param row The row Orca reported for the terminal.
+* @param tabs The status of each tab, in tab order.
+* @returns One row per tab, keyed by session.
+*/
+function toTabRows(row, tabs) {
+	return tabs.map((tab) => ({
+		...row,
+		key: `${row.key}#${tab.sessionId}`,
+		state: tab.state,
+		stateStartedAt: tab.stateStartedAt,
+		tabSessionId: tab.sessionId,
+		task: null,
+		title: tab.title || row.title
+	}));
 }
 const GROUP_ORDER = {
 	attention: 0,
@@ -74,21 +98,220 @@ async function mapPool(items, limit, work) {
 	});
 	await Promise.all(lanes);
 }
+// src/worker/opencode-data.ts
+function isRecord$1(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+function numberOrNull(value) {
+	return typeof value === "number" ? value : null;
+}
+function withoutTrailingSlash(path) {
+	return path.length > 1 ? path.replace(/\/+$/, "") : path;
+}
+function directoriesOf(raw) {
+	let parsed;
+	try {
+		parsed = JSON.parse(raw);
+	} catch {
+		return {};
+	}
+	return isRecord$1(parsed) && isRecord$1(parsed.cwd) ? parsed.cwd : {};
+}
+function tabsOf(entry) {
+	return (isRecord$1(entry) && Array.isArray(entry.tabs) ? entry.tabs : []).flatMap((tab) => {
+		if (!isRecord$1(tab) || typeof tab.sessionID !== "string") return [];
+		return [{
+			sessionId: tab.sessionID,
+			title: typeof tab.title === "string" ? tab.title : ""
+		}];
+	});
+}
+/**
+* Reads the tabs OpenCode's TUI has open for a directory from its `tabs.json` state file.
+* @param raw The file's text.
+* @param directory The directory the TUI was started in.
+* @returns The open tabs in order; empty when the file is malformed or the directory has none.
+*/
+function parseTabs(raw, directory) {
+	const wanted = withoutTrailingSlash(directory);
+	return tabsOf(Object.entries(directoriesOf(raw)).find(([key]) => withoutTrailingSlash(key) === wanted)?.[1]);
+}
+/**
+* Finds where a session sits in the tab strip of whichever directory holds it.
+* @param raw The text of `tabs.json`.
+* @param sessionId The session to find.
+* @returns Its place counting from 1, or null when no directory has it open.
+*/
+function tabPosition(raw, sessionId) {
+	for (const entry of Object.values(directoriesOf(raw))) {
+		const index = tabsOf(entry).findIndex((tab) => tab.sessionId === sessionId);
+		if (index >= 0) return index + 1;
+	}
+	return null;
+}
+/**
+* Reads the ids of the running sessions from `GET /api/session/active` (its `data`).
+* @param data The response's `data` value.
+* @returns The ids of the sessions whose agent is running.
+*/
+function parseActiveIds(data) {
+	return new Set(isRecord$1(data) ? Object.keys(data) : []);
+}
+/**
+* Tells whether a list response (`/form`, `/permission`) holds anything pending.
+* @param data The response's `data` value.
+* @returns True when the list has at least one item.
+*/
+function hasPending(data) {
+	return Array.isArray(data) && data.length > 0;
+}
+/**
+* Reads the timestamps of a session from `GET /api/session/{id}` (its `data`).
+* @param data The response's `data` value.
+* @returns The times it reports; null for each one it does not.
+*/
+function parseSessionTimes(data) {
+	const time = isRecord$1(data) && isRecord$1(data.time) ? data.time : {};
+	return {
+		busy: numberOrNull(time.busy),
+		idle: numberOrNull(time.idle),
+		updated: numberOrNull(time.updated)
+	};
+}
+/**
+* Maps what OpenCode reports about a session to a dashboard state. A session waiting on a
+* question or a permission still counts as running, so those win.
+* @param facts What the server says about the session.
+* @returns `blocked` for a pending permission, `waiting` for a pending question, else working or done.
+*/
+function tabState(facts) {
+	if (facts.hasPermission) return "blocked";
+	if (facts.hasForm) return "waiting";
+	return facts.running ? "working" : "done";
+}
+/**
+* When a tab entered a state, as far as OpenCode says: working since it went busy, done since
+* it went idle. A state with no known start (needs-you) reports `now`.
+* @param state The tab's state.
+* @param times The session's timestamps.
+* @param now The current time.
+* @returns Epoch milliseconds.
+*/
+function stateStartOf(state, times, now) {
+	if (state === "working") return times.busy ?? now;
+	if (state === "done") return times.idle ?? times.updated ?? now;
+	return now;
+}
+// src/worker/opencode-source-service.ts
+const run = promisify(execFile);
+const API_TIMEOUT_MS = 8e3;
+const API_MAX_BUFFER = 16777216;
+/**
+* Reads OpenCode's own state: the TUI's tab file, and its server through the `opencode` CLI,
+* which knows where the server runs and how to authenticate.
+* @returns The source over this machine's OpenCode.
+*/
+function createOpenCodeSource() {
+	const stateHome = process.env.XDG_STATE_HOME || join(homedir(), ".local", "state");
+	const configHome = process.env.XDG_CONFIG_HOME || join(homedir(), ".config");
+	return {
+		async get(path) {
+			const { stdout } = await run("opencode", [
+				"api",
+				"GET",
+				path
+			], {
+				maxBuffer: API_MAX_BUFFER,
+				timeout: API_TIMEOUT_MS
+			});
+			const body = JSON.parse(stdout);
+			return typeof body === "object" && body !== null && "data" in body ? body.data : void 0;
+		},
+		async readConfig() {
+			try {
+				return await readFile(join(configHome, "opencode", "cli.json"), "utf8");
+			} catch (error) {
+				if (error.code === "ENOENT") return null;
+				throw error;
+			}
+		},
+		readTabs: () => readFile(join(stateHome, "opencode", "latest", "tui", "tabs.json"), "utf8")
+	};
+}
+// src/worker/opencode-tabs-service.ts
+const CONCURRENCY$1 = 4;
+/**
+* Orca reports one agent per terminal, so the tabs of OpenCode's TUI collapse into one row
+* that follows the focused tab. This asks OpenCode itself for each tab.
+* @param source Where OpenCode's tabs and server are read from.
+* @returns The tab expander.
+*/
+function createOpenCodeTabs(source = createOpenCodeSource()) {
+	const entered = /* @__PURE__ */ new Map();
+	async function statusOf(tab, running) {
+		const [times, hasPermission, hasForm] = await Promise.all([
+			source.get(`/api/session/${tab.sessionId}`).then(parseSessionTimes),
+			running ? source.get(`/api/session/${tab.sessionId}/permission`).then(hasPending) : false,
+			running ? source.get(`/api/session/${tab.sessionId}/form`).then(hasPending) : false
+		]);
+		const state = tabState({
+			hasForm,
+			hasPermission,
+			running
+		});
+		const previous = entered.get(tab.sessionId);
+		const at = previous?.state === state ? previous.at : stateStartOf(state, times, Date.now());
+		entered.set(tab.sessionId, {
+			at,
+			state
+		});
+		return {
+			sessionId: tab.sessionId,
+			state,
+			stateStartedAt: at,
+			title: tab.title
+		};
+	}
+	return { async expand(workspace, rows) {
+		const terminals = rows.filter((row) => row.agent === "opencode");
+		const [terminal] = terminals;
+		if (!terminal || terminals.length > 1) return [...rows];
+		const tabs = parseTabs(await source.readTabs(), workspace.path);
+		if (tabs.length < 2) return [...rows];
+		const active = parseActiveIds(await source.get("/api/session/active"));
+		const statuses = /* @__PURE__ */ new Map();
+		await mapPool(tabs, CONCURRENCY$1, async (tab) => {
+			statuses.set(tab.sessionId, await statusOf(tab, active.has(tab.sessionId)));
+		});
+		const ordered = tabs.flatMap((tab) => statuses.get(tab.sessionId) ?? []);
+		return rows.flatMap((row) => row === terminal ? toTabRows(row, ordered) : [row]);
+	} };
+}
 // src/worker/agent-collector-service.ts
 const CONCURRENCY = 4;
 /**
 * Reads agents from the host and keeps the latest rows per workspace.
 * @param orca The worker API.
+* @param openCodeTabs Splits an OpenCode terminal into its tabs.
 * @returns The collector handle.
 */
-function createAgentCollector(orca) {
+function createAgentCollector(orca, openCodeTabs = createOpenCodeTabs()) {
 	const workspaces = /* @__PURE__ */ new Map();
 	const rowsByWorkspace = /* @__PURE__ */ new Map();
 	let truncated = false;
+	async function expandTabs(workspace, rows) {
+		try {
+			return await openCodeTabs.expand(workspace, rows);
+		} catch (error) {
+			orca.log(`opencode tabs unavailable for ${workspace.id}: ${error.message}`);
+			return rows;
+		}
+	}
 	async function fetchWorkspace(workspace) {
 		try {
 			const { agents } = await orca.host.call("agents.list", { workspaceId: workspace.id });
-			rowsByWorkspace.set(workspace.id, toRows(workspace, agents));
+			const rows = toRows(workspace, agents);
+			rowsByWorkspace.set(workspace.id, await expandTabs(workspace, rows));
 		} catch (error) {
 			orca.log(`agents.list failed for ${workspace.id}: ${error.message}`);
 		}
@@ -103,6 +326,7 @@ function createAgentCollector(orca) {
 				branch: workspace.branch,
 				id: workspace.id,
 				name: workspace.name,
+				path: workspace.path,
 				project: workspace.project ?? null
 			};
 			workspaces.set(workspace.id, meta);
@@ -369,18 +593,98 @@ function createAgentSync(orca) {
 		}
 	};
 }
+// src/worker/opencode-keys.ts
+const DEFAULT_LEADER = "ctrl+x";
+const MAX_TAB_SHORTCUT = 10;
+function isRecord(value) {
+	return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+/** The keys a keybind lists: undefined when the config does not set it, empty when it is disabled. */
+function alternatives(binding) {
+	if (binding === void 0) return;
+	if (binding === false) return [];
+	if (Array.isArray(binding)) return binding.flatMap((entry) => alternatives(entry) ?? []);
+	const text = isRecord(binding) ? binding.key : binding;
+	if (typeof text !== "string") return [];
+	return text.split(",").map((key) => key.trim().toLowerCase()).filter((key) => key !== "" && key !== "none");
+}
+/** The byte a terminal sends for `ctrl+space` or `ctrl+<letter>`; other keys have no single byte. */
+function controlByte(key) {
+	if (key === "ctrl+space") return "\0";
+	const letter = key === void 0 ? null : /^ctrl\+([a-z])$/.exec(key)?.[1];
+	return letter ? String.fromCharCode(letter.charCodeAt(0) - 96) : null;
+}
+/**
+* Builds the keystrokes that make OpenCode's TUI show its Nth session tab: the leader key
+* followed by the digit, which is how `session.tab.select.N` is bound unless `cli.json` says
+* otherwise. Gives up, rather than guessing, when the config moves that binding or sets a
+* leader that is not a single control key.
+* @param configText The text of OpenCode's `cli.json`, or null when there is none.
+* @param position The tab's place in the strip, counting from 1.
+* @returns The text to type into the terminal, or null when there is no safe way to do it.
+*/
+function tabSelectKeys(configText, position) {
+	if (!Number.isInteger(position) || position < 1 || position > MAX_TAB_SHORTCUT) return null;
+	let config = {};
+	if (configText !== null) try {
+		config = JSON.parse(configText);
+	} catch {
+		return null;
+	}
+	const keybinds = isRecord(config) && isRecord(config.keybinds) ? config.keybinds : {};
+	const digit = position === MAX_TAB_SHORTCUT ? "0" : String(position);
+	if (!(alternatives(keybinds[`session.tab.select.${position}`]) ?? [`<leader>${digit}`]).includes(`<leader>${digit}`)) return null;
+	const leader = controlByte((alternatives(keybinds.leader) ?? [DEFAULT_LEADER])[0]);
+	return leader === null ? null : `${leader}${digit}`;
+}
+// src/worker/opencode-tab-focus-service.ts
+/**
+* Makes OpenCode's TUI, running in a terminal, show one of its session tabs by typing the
+* shortcut that selects it. Looks the tab up when called, so a tab moved since the last
+* refresh is still the right one.
+* @param source Where OpenCode's tab file and config are read from.
+* @param send Types text into a terminal and says whether Orca accepted it.
+* @param target The terminal running OpenCode and the session whose tab to show.
+* @param target.terminalId The terminal to type into.
+* @param target.sessionId The session to show.
+* @returns Whether the keys were sent; false when the tab or its shortcut is unknown.
+*/
+async function selectOpenCodeTab(source, send, target) {
+	const position = tabPosition(await source.readTabs(), target.sessionId);
+	if (position === null) return false;
+	const keys = tabSelectKeys(await source.readConfig(), position);
+	return keys === null ? false : send(target.terminalId, keys);
+}
 // src/worker/focus-agent-service.ts
+async function showTab(orca, source, terminalId, sessionId) {
+	try {
+		if (!await selectOpenCodeTab(source, async (id, text) => (await orca.host.call("terminal.sendText", {
+			terminalId: id,
+			text
+		})).accepted, {
+			sessionId,
+			terminalId
+		})) orca.log(`could not show OpenCode tab ${sessionId}: its place or shortcut is unknown`);
+	} catch (error) {
+		orca.log(`could not show OpenCode tab ${sessionId}: ${error.message}`);
+	}
+}
 /**
 * Shows an agent's terminal, or its workspace when it has no terminal or focusing it fails.
+* For one tab of an OpenCode terminal it then switches the TUI to that tab.
 * @param orca The worker API.
-* @param target The terminal and workspace of the agent.
+* @param target The terminal, workspace and, for an OpenCode tab, session of the agent.
 * @param target.terminalId The terminal to focus, or null.
 * @param target.workspaceId The workspace to open as a fallback.
+* @param target.tabSessionId The OpenCode session whose tab to show, or null.
+* @param source Where OpenCode's tab file and config are read from.
 * @returns Whether Orca moved to it.
 */
-async function focusAgent(orca, target) {
+async function focusAgent(orca, target, source) {
 	if (target.terminalId) try {
-		return await orca.host.call("terminal.focus", { terminalId: target.terminalId });
+		const result = await orca.host.call("terminal.focus", { terminalId: target.terminalId });
+		if (result.focused && target.tabSessionId) await showTab(orca, source, target.terminalId, target.tabSessionId);
+		return result;
 	} catch (error) {
 		orca.log(`terminal.focus failed, opening the workspace instead: ${error.message}`);
 	}
@@ -397,7 +701,8 @@ function activate(orca) {
 	const current = createAgentSync(orca);
 	sync = current;
 	orca.panels.handle("agents.snapshot", () => current.snapshot());
-	orca.panels.handle("agents.focus", (target) => focusAgent(orca, target));
+	const source = createOpenCodeSource();
+	orca.panels.handle("agents.focus", (target) => focusAgent(orca, target, source));
 }
 /** Stops the sync timers before Orca stops the worker. */
 function deactivate() {

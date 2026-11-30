@@ -4,6 +4,7 @@ import type { AgentRow } from '@/shared/protocol';
 
 import { toRows } from './agent-rows';
 import { mapPool } from './map-pool';
+import { createOpenCodeTabs, type OpenCodeTabs } from './opencode-tabs-service';
 import type { WorkspaceMeta } from './types';
 
 const CONCURRENCY = 4;
@@ -19,17 +20,29 @@ export type AgentCollector = {
 /**
  * Reads agents from the host and keeps the latest rows per workspace.
  * @param orca The worker API.
+ * @param openCodeTabs Splits an OpenCode terminal into its tabs.
  * @returns The collector handle.
  */
-export function createAgentCollector(orca: OrcaWorkerApi): AgentCollector {
+export function createAgentCollector(orca: OrcaWorkerApi, openCodeTabs: OpenCodeTabs = createOpenCodeTabs()): AgentCollector {
   const workspaces = new Map<string, WorkspaceMeta>();
   const rowsByWorkspace = new Map<string, AgentRow[]>();
   let truncated = false;
 
+  async function expandTabs(workspace: WorkspaceMeta, rows: AgentRow[]): Promise<AgentRow[]> {
+    try {
+      return await openCodeTabs.expand(workspace, rows);
+    } catch (error) {
+      // OpenCode may be absent or on another host: show what Orca reports.
+      orca.log(`opencode tabs unavailable for ${workspace.id}: ${(error as Error).message}`);
+      return rows;
+    }
+  }
+
   async function fetchWorkspace(workspace: WorkspaceMeta): Promise<void> {
     try {
       const { agents } = await orca.host.call('agents.list', { workspaceId: workspace.id });
-      rowsByWorkspace.set(workspace.id, toRows(workspace, agents));
+      const rows = toRows(workspace, agents);
+      rowsByWorkspace.set(workspace.id, await expandTabs(workspace, rows));
     } catch (error) {
       // Keep the rows we had: one failing workspace must not blank the dashboard.
       orca.log(`agents.list failed for ${workspace.id}: ${(error as Error).message}`);
@@ -46,6 +59,7 @@ export function createAgentCollector(orca: OrcaWorkerApi): AgentCollector {
         branch: workspace.branch,
         id: workspace.id,
         name: workspace.name,
+        path: workspace.path,
         project: workspace.project ?? null,
       };
       workspaces.set(workspace.id, meta);

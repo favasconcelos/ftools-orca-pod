@@ -5,6 +5,7 @@ export type WorkspaceMeta = {
   name: string;
   project: string | null;
   branch: string | null;
+  path: string;
 };
 
 export type RawAgent = {

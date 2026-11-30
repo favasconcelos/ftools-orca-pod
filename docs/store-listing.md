@@ -25,8 +25,13 @@ Pod runs its own worker, so Orca asks for approval on install. Each capability h
 | `workspace:write`    | Focus an agent's terminal, or open its workspace, when you press a row. |
 | `notifications:show` | Optional desktop notifications when an agent needs you or finishes.     |
 | `settings:own`       | Read the two notification settings.                                     |
+| `terminal:send`      | Switch OpenCode to the tab you pressed, by typing its shortcut.         |
 
 Pod makes no network requests and does not read terminal content. The only thing it keeps is the selected filter tab, in Orca's plugin storage.
+
+When a workspace has more than one OpenCode tab open, Pod also reads OpenCode's own state so each tab gets its own row: it reads OpenCode's `tabs.json` (the tab list, under `$XDG_STATE_HOME/opencode/latest/tui/`, default `~/.local/state`) and runs `opencode api` to ask your local OpenCode server which sessions are running or waiting on you. It only reads, and talks to nothing outside your machine. Without OpenCode, or if it cannot be read, Pod shows the one row Orca reports.
+
+Pressing a row for an OpenCode tab focuses its terminal and then types OpenCode's own shortcut for that tab (your leader key followed by the tab's number, taken from OpenCode's `cli.json`) into it. That is the only text Pod ever types into a terminal. If the shortcut was remapped to something Pod cannot work out, it only focuses the terminal.
 
 ## Settings
 

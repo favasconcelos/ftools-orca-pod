@@ -85,6 +85,9 @@
     },
     {
       "kind": "settings:own"
+    },
+    {
+      "kind": "terminal:send"
     }
   ],
   "cover": {
