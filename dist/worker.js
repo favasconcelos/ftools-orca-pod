@@ -572,6 +572,11 @@ function createAgentSync(orca) {
 		else needFull = true;
 		scheduler.schedule();
 	});
+	orca.events.on("workspace.changed", ({ context }) => {
+		if (context?.workspaceId) dirty.add(context.workspaceId);
+		else needFull = true;
+		scheduler.schedule();
+	});
 	orca.events.on("workspace.created", requestFull);
 	orca.events.on("workspace.removed", requestFull);
 	const interval = setInterval(() => {

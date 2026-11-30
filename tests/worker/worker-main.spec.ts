@@ -98,6 +98,35 @@ test('patches one workspace on a status event, posts it and notifies', async () 
   await worker.deactivate();
 });
 
+test('drops the row of a closed terminal on a workspace change without waiting for the poll', async () => {
+  const agents: FakeAgents = { w1: [{ state: 'done', terminalId: 't1', title: 'Fix login' }] };
+  const host = setup(agents);
+  const worker = await mountWorker(main, { host });
+  await worker.request('agents.snapshot');
+
+  agents.w1 = [];
+  await worker.emit('workspace.changed', { context: { branch: 'main', displayName: 'api', terminals: [], workspaceId: 'w1' } });
+  await wait(700);
+
+  const post = worker.posts.filter((entry) => entry.event === 'agents.changed').at(-1);
+  const posted = post?.payload as { rows: unknown[] } | undefined;
+  assert.deepEqual(posted?.rows, []);
+  assert.equal(host.callsOf('workspace.list').length, 1);
+  await worker.deactivate();
+});
+
+test('refreshes everything when the workspace change names no workspace', async () => {
+  const host = setup({});
+  const worker = await mountWorker(main, { host });
+  await worker.request('agents.snapshot');
+
+  await worker.emit('workspace.changed', { context: null });
+  await wait(700);
+
+  assert.equal(host.callsOf('workspace.list').length, 2);
+  await worker.deactivate();
+});
+
 test('focuses the terminal, or the workspace when there is none', async () => {
   const host = setup({});
   const worker = await mountWorker(main, { host });

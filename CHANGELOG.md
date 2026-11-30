@@ -4,6 +4,12 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-11-30
+
+### Fixed
+
+- A row stayed on the dashboard for up to a minute after its terminal was closed. Pod now also listens for Orca's `workspace.changed` event and refreshes that workspace right away. This adds the `workspace.changed` event, so Orca may ask you to approve the update.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
@@ -27,5 +33,6 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Renamed from "Agent Dashboard" to "Pod".
 
+[1.1.1]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/favasconcelos/ftools-orca-pod/releases/tag/v1.0.0

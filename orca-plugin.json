@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "pod",
   "name": "Pod",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "A right-sidebar dashboard of every running agent: see what needs you, what is running and what is done, and jump to it in one click.",
   "author": {
     "name": "Felipe Vasconcelos",
@@ -38,6 +38,9 @@
     "events": [
       {
         "on": "agent.status.changed"
+      },
+      {
+        "on": "workspace.changed"
       },
       {
         "on": "workspace.created"
