@@ -39,7 +39,7 @@ test('lists agents by state and switches to the one pressed', async () => {
   assert.ok(view.find({ text: /Blocked/ }));
 
   await view.press({ label: 'Fix login' });
-  assert.deepEqual(focused, [{ terminalId: 'Fix login', workspaceId: 'w1' }]);
+  assert.deepEqual(focused, [{ tabSessionId: null, terminalId: 'Fix login', workspaceId: 'w1' }]);
 
   await view.select({ label: 'Filter agents' }, 'done');
   assert.ok(view.find({ label: 'Release' }));

@@ -112,6 +112,7 @@ const filterAtom = atom("filter", "all", { persist: "plugin" });
 async function focusAgent(row) {
 	try {
 		await plugin.request("agents.focus", {
+			tabSessionId: row.tabSessionId,
 			terminalId: row.terminalId,
 			workspaceId: row.workspaceId
 		});

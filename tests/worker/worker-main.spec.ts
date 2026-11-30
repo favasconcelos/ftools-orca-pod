@@ -101,8 +101,8 @@ test('patches one workspace on a status event, posts it and notifies', async () 
 test('focuses the terminal, or the workspace when there is none', async () => {
   const host = setup({});
   const worker = await mountWorker(main, { host });
-  await worker.request('agents.focus', { terminalId: 't1', workspaceId: 'w1' });
-  await worker.request('agents.focus', { terminalId: null, workspaceId: 'w1' });
+  await worker.request('agents.focus', { tabSessionId: null, terminalId: 't1', workspaceId: 'w1' });
+  await worker.request('agents.focus', { tabSessionId: null, terminalId: null, workspaceId: 'w1' });
   assert.deepEqual(host.callsOf('terminal.focus'), [{ terminalId: 't1' }]);
   assert.deepEqual(host.callsOf('workspace.open'), [{ workspaceId: 'w1' }]);
   await worker.deactivate();

@@ -2,6 +2,7 @@ import type { OrcaWorkerApi } from 'orca/worker';
 
 import { type AgentSync, createAgentSync } from './agent-sync-service';
 import { focusAgent } from './focus-agent-service';
+import { createOpenCodeSource } from './opencode-source-service';
 
 let sync: AgentSync | null = null;
 
@@ -14,7 +15,8 @@ export default function activate(orca: OrcaWorkerApi): void {
   const current = createAgentSync(orca);
   sync = current;
   orca.panels.handle('agents.snapshot', () => current.snapshot());
-  orca.panels.handle('agents.focus', (target) => focusAgent(orca, target));
+  const source = createOpenCodeSource();
+  orca.panels.handle('agents.focus', (target) => focusAgent(orca, target, source));
 }
 
 /** Stops the sync timers before Orca stops the worker. */

@@ -2,6 +2,13 @@
 
 All notable changes to this project are documented here. The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- One row per OpenCode session tab, each with its own state (running, waiting on a question, blocked on a permission, done), instead of a single row that follows the focused tab. Pod reads OpenCode's `tabs.json` and asks its local server through `opencode api`; without them it keeps showing the one row Orca reports.
+- Pressing an OpenCode tab row also switches OpenCode to that tab, by typing its select shortcut (your leader key plus the tab number, read from `cli.json`) into the terminal. This adds the `terminal:send` capability, so Orca asks you to approve the update.
+
 ## [1.0.0] - 2026-11-30
 
 ### Added
