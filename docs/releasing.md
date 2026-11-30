@@ -5,7 +5,7 @@ How to ship a new version of Pod to the Orca plugin directory. There is no form 
 ## Before you start
 
 - The working tree is clean and you are on `main`.
-- `npm run verify` passes. It runs lint, typecheck, tests, the build, the panel smoke render (including the scenarios in `dist/panel.check.ts`) and manifest validation. These Orca-based steps need the `orca` CLI, so they run locally; CI covers lint, typecheck, build and the `dist/` drift check.
+- `npm run verify` passes. It runs lint, typecheck, tests, the build, the panel smoke render (including the scenarios in `dist/panel.check.ts`) and manifest validation. Typecheck, tests, the smoke render and validation need the `orca` CLI (it generates the typings and runs the tests), so they run locally; CI covers lint, build and the `dist/` drift check.
 - Orca's window is hidden or minimized if you need to regenerate screenshots (see [store-listing.md](store-listing.md)).
 
 ## Release steps
@@ -31,7 +31,7 @@ How to ship a new version of Pod to the Orca plugin directory. There is no form 
    git tag -a vX.Y.Z -m vX.Y.Z
    git push origin vX.Y.Z
    ```
-9. **Watch the Release workflow.** It checks that the tag matches the manifest and package versions, that every image the manifest names exists, that lint, typecheck and the build pass, that `dist/` matches `src/`, and then creates the GitHub release with the changelog section as its notes.
+9. **Watch the Release workflow.** It checks that the tag matches the manifest and package versions, that every image the manifest names exists, that lint and the build pass, that `dist/` matches `src/`, and then creates the GitHub release with the changelog section as its notes.
 10. **Check the listing**, usually within an hour: `https://orca.dev/plugins/favasconcelos/ftools-orca-pod`. The page says exactly what to fix if the plugin is not listed.
 
 ## First release only
@@ -59,7 +59,7 @@ Do not move or delete a published tag: the directory pins the commit and file ha
 
 ## Workflows
 
-- `.github/workflows/ci.yml` runs on every push to `main` and every pull request: lint, typecheck, build and the `dist/` drift check.
+- `.github/workflows/ci.yml` runs on every push to `main` and every pull request: lint, build and the `dist/` drift check.
 - `.github/workflows/release.yml` runs on `vX.Y.Z` tags: the same checks, version and image checks, then the GitHub release.
 
 All actions are pinned to a full commit SHA. When updating one, look up the latest release, resolve its tag to a commit and keep the version in the trailing comment.
