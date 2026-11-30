@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Fixed
+
+- A row stayed on the dashboard for up to a minute after its terminal was closed. Pod now also listens for Orca's `workspace.changed` event and refreshes that workspace right away. This adds the `workspace.changed` event, so Orca may ask you to approve the update.
+
 ## [1.1.0] - 2026-11-30
 
 ### Added
