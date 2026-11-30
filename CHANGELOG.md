@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-11-30
+
 ### Added
 
 - One row per OpenCode session tab, each with its own state (running, waiting on a question, blocked on a permission, done), instead of a single row that follows the focused tab. Pod reads OpenCode's `tabs.json` and asks its local server through `opencode api`; without them it keeps showing the one row Orca reports.
@@ -25,4 +27,5 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Renamed from "Agent Dashboard" to "Pod".
 
+[1.1.0]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/favasconcelos/ftools-orca-pod/releases/tag/v1.0.0
