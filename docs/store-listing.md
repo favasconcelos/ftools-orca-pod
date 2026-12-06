@@ -8,7 +8,7 @@ Everything the Orca plugin directory shows for Pod, and how to regenerate it. Re
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
 | Name         | Pod                                                                                                                                  |
 | Description  | A right-sidebar dashboard of every running agent: see what needs you, what is running and what is done, and jump to it in one click. |
-| UI languages | English, Brazilian Portuguese, Spanish (Spain); other Orca languages fall back to English.                                           |
+| UI languages | English, Brazilian Portuguese, Spanish (Spain), Korean; other Orca languages fall back to English.                                   |
 | License      | MIT                                                                                                                                  |
 | Author       | Felipe Vasconcelos                                                                                                                   |
 | Repository   | https://github.com/favasconcelos/ftools-orca-pod                                                                                     |

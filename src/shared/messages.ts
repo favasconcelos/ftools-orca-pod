@@ -2,6 +2,7 @@ import type { Group } from './agent-state';
 import { type Locale, resolveLocale } from './locale';
 import { ENGLISH_MESSAGES } from './messages-en';
 import { SPANISH_MESSAGES } from './messages-es-es';
+import { KOREAN_MESSAGES } from './messages-ko-kr';
 import { PORTUGUESE_MESSAGES } from './messages-pt-br';
 import type { AgentState } from './protocol';
 
@@ -43,6 +44,7 @@ export type Messages = {
 const MESSAGES: Record<Locale, Messages> = {
   en: ENGLISH_MESSAGES,
   'es-ES': SPANISH_MESSAGES,
+  'ko-KR': KOREAN_MESSAGES,
   'pt-BR': PORTUGUESE_MESSAGES,
 };
 

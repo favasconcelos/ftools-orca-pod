@@ -9,7 +9,7 @@
 
 An Orca plugin: a right-sidebar panel that lists every agent across all workspaces, grouped as **Needs you** (blocked or waiting), **Running** and **Done**. Press a row to jump to that agent's terminal. A status bar item summarises the same counts, and optional desktop notifications fire when an agent needs you or finishes.
 
-The panel, status bar and notifications follow Orca's UI language. English, Brazilian Portuguese (`pt-BR`) and Spanish (`es-ES`) are included; other languages fall back to English.
+The panel, status bar and notifications follow Orca's UI language. English, Brazilian Portuguese (`pt-BR`), Spanish (`es-ES`) and Korean (`ko-KR`) are included; other languages fall back to English.
 
 <p align="center">
   <img src="images/screenshot-overview.png" alt="The Pod panel with seven agents grouped as Needs you, Running and Done, each cluster under its project name." width="49%">
