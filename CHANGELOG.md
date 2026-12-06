@@ -4,6 +4,8 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [1.2.0] - 2026-12-06
+
 ### Added
 
 - The panel, status bar and notifications follow Orca's UI language. English, Brazilian Portuguese (`pt-BR`), Spanish (`es-ES`) and Korean (`ko-KR`) are included; any other language falls back to English.
@@ -37,6 +39,7 @@ All notable changes to this project are documented here. The format follows [Kee
 
 - Renamed from "Agent Dashboard" to "Pod".
 
+[1.2.0]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.1.1...v1.2.0
 [1.1.1]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.1.0...v1.1.1
 [1.1.0]: https://github.com/favasconcelos/ftools-orca-pod/compare/v1.0.0...v1.1.0
 [1.0.0]: https://github.com/favasconcelos/ftools-orca-pod/releases/tag/v1.0.0
