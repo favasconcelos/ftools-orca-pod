@@ -136,3 +136,32 @@ test('focuses the terminal, or the workspace when there is none', async () => {
   assert.deepEqual(host.callsOf('workspace.open'), [{ workspaceId: 'w1' }]);
   await worker.deactivate();
 });
+
+test("localizes the status bar and notifications after the panel reports Orca's locale", async () => {
+  const agents: FakeAgents = { w1: [{ state: 'working', terminalId: 't1', title: 'Fix login' }] };
+  const host = setup(agents);
+  const worker = await mountWorker(main, { host });
+  await worker.request('agents.snapshot');
+
+  await worker.request('ui.locale', { locale: 'pt-BR' });
+  const status = host.callsOf('statusBar.update').at(-1) as { text: string; tooltip: string };
+  assert.equal(status.text, '1 em execução');
+  assert.equal(status.tooltip, '0 precisam de você · 1 em execução · 0 concluídos');
+
+  agents.w1 = [{ state: 'blocked', terminalId: 't1', title: 'Fix login' }];
+  await worker.emit('agent.status.changed', {
+    paneKey: 'p',
+    receivedAt: 1,
+    state: 'blocked',
+    terminalId: 't1',
+    workspaceId: 'w1',
+    workspaceListId: 'w1',
+  });
+  await wait(700);
+
+  const notification = host.callsOf('notifications.show').at(-1) as { body: string; title: string };
+  assert.equal(notification.title, 'Um agente precisa de você');
+  assert.equal(notification.body, 'api: Fix login');
+  assert.deepEqual(worker.refusals, []);
+  await worker.deactivate();
+});

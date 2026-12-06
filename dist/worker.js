@@ -3,6 +3,174 @@ import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { promisify } from "node:util";
+// src/shared/locale.ts
+/**
+* Picks the text table for a locale Orca reports, by its language subtag.
+* @param tag Orca's BCP-47 UI language, such as `pt-BR` or `es-ES`.
+* @returns A shipped locale; English when the language has no table.
+*/
+function resolveLocale(tag) {
+	switch (tag?.trim().toLowerCase().split(/[-_]/)[0]) {
+		case "es": return "es-ES";
+		case "pt": return "pt-BR";
+		default: return "en";
+	}
+}
+// src/shared/messages.ts
+const MESSAGES = {
+	en: {
+		agentFallback: "Agent",
+		agentKindFallback: "agent",
+		allClear: "All clear",
+		allFilter: "All",
+		couldNotLoadAgents: (reason) => `Could not load agents: ${reason}`,
+		couldNotOpen: (title, reason) => `Could not open ${title}: ${reason}`,
+		doneCount: (count) => `${count} done`,
+		emptyNoAgents: {
+			description: "Start an agent in any workspace and it shows up here.",
+			title: "No agents running"
+		},
+		emptyNoMatch: {
+			description: "No agent is in this state right now.",
+			title: "Nothing here"
+		},
+		filterAgents: "Filter agents",
+		groups: {
+			attention: "Needs you",
+			done: "Done",
+			running: "Running"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Loading agents",
+		needYouCount: (count) => `${count} need you`,
+		noAgentsYet: "No agents yet",
+		noProject: "No project",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "An agent finished" : `${count} agents finished`,
+			needsYouTitle: (count) => count === 1 ? "An agent needs you" : `${count} agents need you`
+		},
+		runningCount: (count) => `${count} running`,
+		states: {
+			blocked: "Blocked",
+			done: "Finished",
+			waiting: "Waiting",
+			working: "Working"
+		},
+		statusBar: {
+			done: (count) => `${count} done`,
+			needYou: (count) => `${count} need you`,
+			noAgents: "No agents",
+			running: (count) => `${count} running`,
+			tooltip: ({ attention, done, running }) => `${attention} need you · ${running} running · ${done} done`
+		},
+		truncatedList: "Orca cut its workspace list short, so some agents may be missing."
+	},
+	"es-ES": {
+		agentFallback: "Agente",
+		agentKindFallback: "agente",
+		allClear: "Todo en orden",
+		allFilter: "Todos",
+		couldNotLoadAgents: (reason) => `No se pudieron cargar los agentes: ${reason}`,
+		couldNotOpen: (title, reason) => `No se pudo abrir ${title}: ${reason}`,
+		doneCount: (count) => `${count} ${count === 1 ? "finalizado" : "finalizados"}`,
+		emptyNoAgents: {
+			description: "Inicia un agente en cualquier espacio de trabajo y aparecerá aquí.",
+			title: "No hay agentes en ejecución"
+		},
+		emptyNoMatch: {
+			description: "Ningún agente está en este estado ahora mismo.",
+			title: "No hay nada aquí"
+		},
+		filterAgents: "Filtrar agentes",
+		groups: {
+			attention: "Te necesita",
+			done: "Finalizados",
+			running: "En ejecución"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Cargando agentes",
+		needYouCount: (count) => `${count} ${count === 1 ? "te necesita" : "te necesitan"}`,
+		noAgentsYet: "Aún no hay agentes",
+		noProject: "Sin proyecto",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "Un agente ha terminado" : `${count} agentes han terminado`,
+			needsYouTitle: (count) => count === 1 ? "Un agente te necesita" : `${count} agentes te necesitan`
+		},
+		runningCount: (count) => `${count} en ejecución`,
+		states: {
+			blocked: "Bloqueado",
+			done: "Finalizado",
+			waiting: "Esperando",
+			working: "Trabajando"
+		},
+		statusBar: {
+			done: (count) => `${count} ${count === 1 ? "finalizado" : "finalizados"}`,
+			needYou: (count) => `${count} ${count === 1 ? "te necesita" : "te necesitan"}`,
+			noAgents: "Ningún agente",
+			running: (count) => `${count} en ejecución`,
+			tooltip: ({ attention, done, running }) => `${attention} ${attention === 1 ? "te necesita" : "te necesitan"} · ${running} en ejecución · ${done} ${done === 1 ? "finalizado" : "finalizados"}`
+		},
+		truncatedList: "Orca acortó la lista de espacios de trabajo, así que puede que falten agentes."
+	},
+	"pt-BR": {
+		agentFallback: "Agente",
+		agentKindFallback: "agente",
+		allClear: "Tudo em dia",
+		allFilter: "Todos",
+		couldNotLoadAgents: (reason) => `Não foi possível carregar os agentes: ${reason}`,
+		couldNotOpen: (title, reason) => `Não foi possível abrir ${title}: ${reason}`,
+		doneCount: (count) => `${count} ${count === 1 ? "concluído" : "concluídos"}`,
+		emptyNoAgents: {
+			description: "Inicie um agente em qualquer espaço de trabalho e ele aparecerá aqui.",
+			title: "Nenhum agente em execução"
+		},
+		emptyNoMatch: {
+			description: "Nenhum agente está neste estado no momento.",
+			title: "Nada aqui"
+		},
+		filterAgents: "Filtrar agentes",
+		groups: {
+			attention: "Precisa de você",
+			done: "Concluídos",
+			running: "Em execução"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Carregando agentes",
+		needYouCount: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de você`,
+		noAgentsYet: "Nenhum agente ainda",
+		noProject: "Sem projeto",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "Um agente finalizou" : `${count} agentes finalizaram`,
+			needsYouTitle: (count) => count === 1 ? "Um agente precisa de você" : `${count} agentes precisam de você`
+		},
+		runningCount: (count) => `${count} em execução`,
+		states: {
+			blocked: "Bloqueado",
+			done: "Finalizado",
+			waiting: "Aguardando",
+			working: "Trabalhando"
+		},
+		statusBar: {
+			done: (count) => `${count} ${count === 1 ? "concluído" : "concluídos"}`,
+			needYou: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de você`,
+			noAgents: "Nenhum agente",
+			running: (count) => `${count} em execução`,
+			tooltip: ({ attention, done, running }) => `${attention} ${attention === 1 ? "precisa" : "precisam"} de você · ${running} em execução · ${done} ${done === 1 ? "concluído" : "concluídos"}`
+		},
+		truncatedList: "O Orca encurtou a lista de espaços de trabalho, então alguns agentes podem estar faltando."
+	}
+};
+/**
+* The texts for Orca's UI language, falling back to English.
+* @param tag Orca's BCP-47 UI language.
+* @returns The matching text table.
+*/
+function messagesFor(tag) {
+	return MESSAGES[resolveLocale(tag)];
+}
 // src/shared/agent-state.ts
 /**
 * Buckets an agent state; `blocked` and `waiting` both mean the agent needs a person.
@@ -356,10 +524,11 @@ function createAgentCollector(orca, openCodeTabs = createOpenCodeTabs()) {
 /**
 * Display name of a row: the agent's title, else its task, else its kind.
 * @param row The row to name.
+* @param fallback Label when the row has no title, task or agent kind.
 * @returns A non-empty label.
 */
-function rowTitle(row) {
-	return row.title?.trim() || row.task?.trim() || row.agent || "Agent";
+function rowTitle(row, fallback = "Agent") {
+	return row.title?.trim() || row.task?.trim() || row.agent || fallback;
 }
 // src/worker/transitions.ts
 /**
@@ -383,35 +552,35 @@ function findTransitions(previous, rows) {
 	};
 }
 // src/worker/notifier-service.ts
-function describe(rows) {
-	return rows.map(rowTitle).join(", ");
+function describe(rows, messages) {
+	return rows.map((row) => rowTitle(row, messages.agentFallback)).join(", ");
 }
-async function show(orca, rows, single, many) {
+async function show(orca, rows, title, messages) {
 	const [first] = rows;
 	if (!first) return;
-	const one = rows.length === 1;
+	const body = messages.notifications.body(rows.length === 1 ? first.workspaceName : null, describe(rows, messages));
 	await orca.host.call("notifications.show", {
-		body: one ? `${first.workspaceName}: ${describe(rows)}` : describe(rows),
-		title: one ? single : `${rows.length} ${many}`
+		body,
+		title
 	});
 }
 /**
 * Builds a notifier that remembers each agent's last state and tells the person when one
 * needs them or finishes, as the plugin settings allow. The first call only records state.
 * @param orca The worker API.
-* @returns A function to call with the rows after every refresh.
+* @returns A function to call with the rows and texts after every refresh.
 */
 function createNotifier(orca) {
 	let lastStates = null;
-	return async (rows) => {
+	return async (rows, messages) => {
 		const previous = lastStates;
 		lastStates = new Map(rows.map((row) => [row.key, row.state]));
 		if (!previous) return;
 		const { attention, finished } = findTransitions(previous, rows);
 		if (attention.length === 0 && finished.length === 0) return;
 		const settings = await orca.settings.get();
-		if (attention.length > 0 && settings.notifyAttention !== false) await show(orca, attention, "An agent needs you", "agents need you");
-		if (finished.length > 0 && settings.notifyDone === true) await show(orca, finished, "An agent finished", "agents finished");
+		if (attention.length > 0 && settings.notifyAttention !== false) await show(orca, attention, messages.notifications.needsYouTitle(attention.length), messages);
+		if (finished.length > 0 && settings.notifyDone === true) await show(orca, finished, messages.notifications.finishedTitle(finished.length), messages);
 	};
 }
 // src/worker/refresh-scheduler-service.ts
@@ -482,37 +651,38 @@ function countRows(rows) {
 * Writes the dashboard counts to the plugin's `summary` status bar item.
 * @param orca The worker API.
 * @param rows Every agent row.
+* @param messages The worker's texts.
 * @returns Resolves once the host has applied the update.
 */
-async function updateStatusBar(orca, rows) {
+async function updateStatusBar(orca, rows, messages) {
 	const counts = countRows(rows);
-	const tooltip = `${counts.attention} need you · ${counts.running} running · ${counts.done} done`;
+	const tooltip = messages.statusBar.tooltip(counts);
 	const id = "summary";
 	if (counts.total === 0) await orca.host.call("statusBar.update", {
 		icon: "agent",
 		id,
-		text: "No agents",
+		text: messages.statusBar.noAgents,
 		tone: "neutral",
 		tooltip
 	});
 	else if (counts.attention > 0) await orca.host.call("statusBar.update", {
 		icon: "warning",
 		id,
-		text: `${counts.attention} need you`,
+		text: messages.statusBar.needYou(counts.attention),
 		tone: "warning",
 		tooltip
 	});
 	else if (counts.running > 0) await orca.host.call("statusBar.update", {
 		icon: "activity",
 		id,
-		text: `${counts.running} running`,
+		text: messages.statusBar.running(counts.running),
 		tone: "accent",
 		tooltip
 	});
 	else await orca.host.call("statusBar.update", {
 		icon: "check",
 		id,
-		text: `${counts.done} done`,
+		text: messages.statusBar.done(counts.done),
 		tone: "success",
 		tooltip
 	});
@@ -532,6 +702,7 @@ function createAgentSync(orca) {
 	const dirty = /* @__PURE__ */ new Set();
 	let needFull = true;
 	let loaded = false;
+	let messages = messagesFor(void 0);
 	let snapshot = {
 		rows: [],
 		truncated: false,
@@ -546,7 +717,7 @@ function createAgentSync(orca) {
 		};
 		loaded = true;
 		orca.panels.post("agents.changed", snapshot);
-		const results = await Promise.allSettled([notify(rows), updateStatusBar(orca, rows)]);
+		const results = await Promise.allSettled([notify(rows, messages), updateStatusBar(orca, rows, messages)]);
 		for (const result of results) if (result.status === "rejected") orca.log(`publish side effect failed: ${String(result.reason)}`);
 	}
 	async function refresh() {
@@ -588,6 +759,12 @@ function createAgentSync(orca) {
 		dispose() {
 			clearInterval(interval);
 			scheduler.dispose();
+		},
+		setLocale(locale) {
+			messages = messagesFor(locale);
+			if (loaded) updateStatusBar(orca, snapshot.rows, messages).catch((error) => {
+				orca.log(`status bar update failed: ${String(error)}`);
+			});
 		},
 		async snapshot() {
 			if (!loaded) {
@@ -706,6 +883,10 @@ function activate(orca) {
 	const current = createAgentSync(orca);
 	sync = current;
 	orca.panels.handle("agents.snapshot", () => current.snapshot());
+	orca.panels.handle("ui.locale", ({ locale }) => {
+		current.setLocale(locale);
+		return { ok: true };
+	});
 	const source = createOpenCodeSource();
 	orca.panels.handle("agents.focus", (target) => focusAgent(orca, target, source));
 }

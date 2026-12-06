@@ -30,6 +30,8 @@ declare module 'orca' {
       input: { terminalId: string | null; workspaceId: string; tabSessionId: string | null };
       output: { focused: boolean };
     };
+    /** Orca's UI language, so the worker can write the status bar and notifications in it. */
+    'ui.locale': { input: { locale: string }; output: { ok: true } };
   }
   interface PluginPanelEvents {
     /** Posted to every open panel when any agent changes. */

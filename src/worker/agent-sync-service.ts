@@ -1,5 +1,6 @@
 import type { OrcaWorkerApi } from 'orca/worker';
 
+import { messagesFor } from '@/shared/messages';
 import type { Snapshot } from '@/shared/protocol';
 
 import { createAgentCollector } from './agent-collector-service';
@@ -14,6 +15,8 @@ const FULL_REFRESH_MS = 60_000;
 export type AgentSync = {
   /** The latest snapshot; loads it first when nothing has been read yet. */
   snapshot(): Promise<Snapshot>;
+  /** Switches the status bar and notifications to Orca's current UI language. */
+  setLocale(locale: string): void;
   dispose(): void;
 };
 
@@ -29,6 +32,7 @@ export function createAgentSync(orca: OrcaWorkerApi): AgentSync {
   const dirty = new Set<string>();
   let needFull = true;
   let loaded = false;
+  let messages = messagesFor(undefined);
   let snapshot: Snapshot = { rows: [], truncated: false, updatedAt: 0 };
 
   async function publish(): Promise<void> {
@@ -36,7 +40,7 @@ export function createAgentSync(orca: OrcaWorkerApi): AgentSync {
     snapshot = { rows, truncated: collector.truncated(), updatedAt: Date.now() };
     loaded = true;
     orca.panels.post('agents.changed', snapshot);
-    const results = await Promise.allSettled([notify(rows), updateStatusBar(orca, rows)]);
+    const results = await Promise.allSettled([notify(rows, messages), updateStatusBar(orca, rows, messages)]);
     for (const result of results) {
       if (result.status === 'rejected') {
         orca.log(`publish side effect failed: ${String(result.reason)}`);
@@ -101,6 +105,14 @@ export function createAgentSync(orca: OrcaWorkerApi): AgentSync {
     dispose() {
       clearInterval(interval);
       scheduler.dispose();
+    },
+    setLocale(locale) {
+      messages = messagesFor(locale);
+      if (loaded) {
+        void updateStatusBar(orca, snapshot.rows, messages).catch((error) => {
+          orca.log(`status bar update failed: ${String(error)}`);
+        });
+      }
     },
     async snapshot() {
       if (!loaded) {

@@ -16,10 +16,11 @@ const ICON_FILE: Record<string, string> = {
  * The agent kind: its logo when the plugin ships one, otherwise its name.
  * @param props Component props.
  * @param props.agent The agent kind Orca reported.
+ * @param props.fallback Label when Orca reported no kind.
  * @returns The logo or the name.
  */
-export function AgentKind({ agent }: { agent: string | null }): OrcaNode {
-  const name = agent ?? 'agent';
+export function AgentKind({ agent, fallback }: { agent: string | null; fallback: string }): OrcaNode {
+  const name = agent ?? fallback;
   const file = ICON_FILE[name.toLowerCase()];
   if (!file) {
     return (

@@ -1,4 +1,4 @@
-import { assert, mockHost, mount, test } from 'orca/testing';
+import { assert, type MockRequests, mockHost, mount, test } from 'orca/testing';
 
 import * as panel from '@/panel/panel-page';
 import type { Snapshot } from '@/shared/protocol';
@@ -12,16 +12,18 @@ const snapshot: Snapshot = {
   updatedAt: NOW,
 };
 
+function panelHost(requests: MockRequests) {
+  return mockHost({ requests: { 'ui.locale': () => ({ ok: true }), ...requests } });
+}
+
 test('lists agents by state and switches to the one pressed', async () => {
   const focused: unknown[] = [];
-  const host = mockHost({
-    requests: {
-      'agents.focus': (input) => {
-        focused.push(input);
-        return { focused: true };
-      },
-      'agents.snapshot': () => snapshot,
+  const host = panelHost({
+    'agents.focus': (input) => {
+      focused.push(input);
+      return { focused: true };
     },
+    'agents.snapshot': () => snapshot,
   });
   const view = await mount(panel, { host });
   assert.ok(view.find({ label: 'Fix login' }));
@@ -54,10 +56,8 @@ test('lists agents by state and switches to the one pressed', async () => {
 
 test('groups the rows of a state by project and shows the agent as a logo', async () => {
   const other = { ...makeRow('Billing', 'working', NOW - 1_000), agent: 'pi', project: 'ledger' };
-  const host = mockHost({
-    requests: {
-      'agents.snapshot': () => ({ ...snapshot, rows: [makeRow('Docs', 'working', NOW - 5_000), other, makeRow('Lint', 'working', NOW - 4_000)] }),
-    },
+  const host = panelHost({
+    'agents.snapshot': () => ({ ...snapshot, rows: [makeRow('Docs', 'working', NOW - 5_000), other, makeRow('Lint', 'working', NOW - 4_000)] }),
   });
   const view = await mount(panel, { host });
   assert.deepEqual(
@@ -70,10 +70,8 @@ test('groups the rows of a state by project and shows the agent as a logo', asyn
 });
 
 test('says all clear when no agent needs the person', async () => {
-  const host = mockHost({
-    requests: {
-      'agents.snapshot': () => ({ ...snapshot, rows: [makeRow('Docs', 'working', NOW)] }),
-    },
+  const host = panelHost({
+    'agents.snapshot': () => ({ ...snapshot, rows: [makeRow('Docs', 'working', NOW)] }),
   });
   const view = await mount(panel, { host });
   assert.ok(view.find({ text: 'All clear' }));
@@ -84,8 +82,8 @@ test('says all clear when no agent needs the person', async () => {
 });
 
 test('shows a notice when Orca cut the workspace list short', async () => {
-  const host = mockHost({
-    requests: { 'agents.snapshot': () => ({ ...snapshot, truncated: true }) },
+  const host = panelHost({
+    'agents.snapshot': () => ({ ...snapshot, truncated: true }),
   });
   const view = await mount(panel, { host });
   assert.ok(view.find({ text: /some agents may be missing/, type: 'Callout' }));
@@ -93,13 +91,11 @@ test('shows a notice when Orca cut the workspace list short', async () => {
 });
 
 test('shows an error when switching fails', async () => {
-  const host = mockHost({
-    requests: {
-      'agents.focus': () => {
-        throw new Error('gone');
-      },
-      'agents.snapshot': () => snapshot,
+  const host = panelHost({
+    'agents.focus': () => {
+      throw new Error('gone');
     },
+    'agents.snapshot': () => snapshot,
   });
   const view = await mount(panel, { host });
   await view.press({ label: 'Fix login' });
@@ -108,14 +104,33 @@ test('shows an error when switching fails', async () => {
 });
 
 test('shows an error when the worker cannot be reached', async () => {
-  const host = mockHost({
-    requests: {
-      'agents.snapshot': () => {
-        throw new Error('down');
-      },
+  const host = panelHost({
+    'agents.snapshot': () => {
+      throw new Error('down');
     },
   });
   const view = await mount(panel, { host });
   assert.ok(view.find({ text: /Could not load agents/ }));
+  await view.unmount();
+});
+
+test("renders in Portuguese and tells the worker Orca's locale", async () => {
+  const locales: unknown[] = [];
+  const host = mockHost({
+    requests: {
+      'agents.snapshot': () => snapshot,
+      'ui.locale': (input) => {
+        locales.push(input);
+        return { ok: true };
+      },
+    },
+  });
+  const view = await mount(panel, { host, locale: 'pt-BR' });
+  assert.deepEqual(locales, [{ locale: 'pt-BR' }]);
+  assert.ok(view.find({ text: 'Precisa de você' }));
+  assert.ok(view.find({ text: '1 precisa de você' }));
+  assert.ok(view.find({ label: 'Precisa de você · shop', type: 'List' }));
+  await view.select({ label: 'Filtrar agentes' }, 'done');
+  assert.ok(view.find({ text: 'Concluídos' }));
   await view.unmount();
 });

@@ -26,4 +26,8 @@ test('puts rows without a project together', () => {
     groupByProject(rows).map((group) => [group.name, group.rows.length]),
     [[NO_PROJECT, 2]],
   );
+  assert.deepEqual(
+    groupByProject(rows, 'Sem projeto').map((group) => [group.name, group.rows.length]),
+    [['Sem projeto', 2]],
+  );
 });

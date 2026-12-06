@@ -1,4 +1,6 @@
-import { type PanelContext, plugin, set } from 'orca';
+import { env, type PanelContext, plugin, set } from 'orca';
+
+import { messagesFor } from '@/shared/messages';
 
 import { failureAtom, snapshotAtom } from './panel-atoms';
 
@@ -9,11 +11,17 @@ import { failureAtom, snapshotAtom } from './panel-atoms';
  */
 export function setup(ctx: PanelContext): void {
   ctx.subscriptions.push(plugin.on('agents.changed', (next) => set(snapshotAtom, next)));
-  plugin.request('agents.snapshot').then(
-    (next) => set(snapshotAtom, next),
-    (error) => {
-      const reason = error instanceof Error ? error.message : String(error);
-      set(failureAtom, `Could not load agents: ${reason}`);
-    },
-  );
+  const loadSnapshot = () =>
+    plugin.request('agents.snapshot').then(
+      (next) => set(snapshotAtom, next),
+      (error) => {
+        const reason = error instanceof Error ? error.message : String(error);
+        set(failureAtom, messagesFor(env.locale).couldNotLoadAgents(reason));
+      },
+    );
+  // Tell the worker which language to use before its first snapshot can update the status bar.
+  plugin
+    .request('ui.locale', { locale: env.locale })
+    .catch(() => undefined)
+    .then(loadSnapshot);
 }

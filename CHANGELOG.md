@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- The panel, status bar and notifications follow Orca's UI language. English, Brazilian Portuguese (`pt-BR`) and Spanish (`es-ES`) are included; any other language falls back to English.
+
 ## [1.1.1] - 2026-11-30
 
 ### Fixed
