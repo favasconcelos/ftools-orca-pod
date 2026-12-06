@@ -15,6 +15,10 @@ export default function activate(orca: OrcaWorkerApi): void {
   const current = createAgentSync(orca);
   sync = current;
   orca.panels.handle('agents.snapshot', () => current.snapshot());
+  orca.panels.handle('ui.locale', ({ locale }) => {
+    current.setLocale(locale);
+    return { ok: true } as const;
+  });
   const source = createOpenCodeSource();
   orca.panels.handle('agents.focus', (target) => focusAgent(orca, target, source));
 }

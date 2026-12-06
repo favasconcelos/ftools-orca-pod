@@ -1,4 +1,4 @@
-import { Badge, Box, Callout, EmptyState, Heading, Image, List, ListItem, RelativeTime, Row, Skeleton, Stack, Tab, Tabs, Text, atom, plugin, read, set } from "orca";
+import { Badge, Box, Callout, EmptyState, Heading, Image, List, ListItem, RelativeTime, Row, Skeleton, Stack, Tab, Tabs, Text, atom, env, plugin, read, set } from "orca";
 import { jsx, jsxs } from "orca/jsx-runtime";
 // src/panel/agent-presentation.ts
 const GROUPS = [
@@ -6,21 +6,10 @@ const GROUPS = [
 	"running",
 	"done"
 ];
-const GROUP_TITLE = {
-	attention: "Needs you",
-	done: "Done",
-	running: "Running"
-};
 const GROUP_TONE = {
 	attention: "warning",
 	done: "success",
 	running: "accent"
-};
-const STATE_LABEL = {
-	blocked: "Blocked",
-	done: "Finished",
-	waiting: "Waiting",
-	working: "Working"
 };
 const STATE_TONE = {
 	blocked: "warning",
@@ -62,16 +51,19 @@ function asFilter(value) {
 function filterRows(rows, filter) {
 	return filter === "all" ? [...rows] : rows.filter((row) => groupOf(row.state) === filter);
 }
+// src/shared/project-groups.ts
+const NO_PROJECT = "No project";
 /**
 * Clusters rows by project, keeping the order of the rows: a project sits where its first row
 * does, so the most urgent rows stay on top.
 * @param rows Rows in display order.
+* @param noProject Label for rows without a project.
 * @returns One group per project.
 */
-function groupByProject(rows) {
+function groupByProject(rows, noProject = NO_PROJECT) {
 	const groups = /* @__PURE__ */ new Map();
 	for (const row of rows) {
-		const name = row.project?.trim() || "No project";
+		const name = row.project?.trim() || noProject;
 		const group = groups.get(name) ?? {
 			name,
 			rows: []
@@ -85,10 +77,11 @@ function groupByProject(rows) {
 /**
 * Display name of a row: the agent's title, else its task, else its kind.
 * @param row The row to name.
+* @param fallback Label when the row has no title, task or agent kind.
 * @returns A non-empty label.
 */
-function rowTitle(row) {
-	return row.title?.trim() || row.task?.trim() || row.agent || "Agent";
+function rowTitle(row, fallback = "Agent") {
+	return row.title?.trim() || row.task?.trim() || row.agent || fallback;
 }
 /**
 * Where a row runs: `workspace · branch`.
@@ -107,9 +100,10 @@ const filterAtom = atom("filter", "all", { persist: "plugin" });
 /**
 * Asks the worker to show an agent's terminal; reports a failure in the panel.
 * @param row The agent the person pressed.
+* @param messages The panel's texts.
 * @returns Resolves once the worker has answered.
 */
-async function focusAgent(row) {
+async function focusAgent(row, messages) {
 	try {
 		await plugin.request("agents.focus", {
 			tabSessionId: row.tabSessionId,
@@ -119,7 +113,7 @@ async function focusAgent(row) {
 		set(failureAtom, null);
 	} catch (error) {
 		const reason = error instanceof Error ? error.message : String(error);
-		set(failureAtom, `Could not open ${rowTitle(row)}: ${reason}`);
+		set(failureAtom, messages.couldNotOpen(rowTitle(row, messages.agentFallback), reason));
 	}
 }
 // src/panel/components/agent-kind-component.tsx
@@ -137,10 +131,11 @@ const ICON_FILE = {
 * The agent kind: its logo when the plugin ships one, otherwise its name.
 * @param props Component props.
 * @param props.agent The agent kind Orca reported.
+* @param props.fallback Label when Orca reported no kind.
 * @returns The logo or the name.
 */
-function AgentKind({ agent }) {
-	const name = agent ?? "agent";
+function AgentKind({ agent, fallback }) {
+	const name = agent ?? fallback;
 	const file = ICON_FILE[name.toLowerCase()];
 	if (!file) return /* @__PURE__ */ jsx(Text, {
 		muted: true,
@@ -162,15 +157,16 @@ function AgentKind({ agent }) {
 * One agent: title, location, then its state in the state's colour with the time in it and the
 * agent kind; pressing it switches to it.
 * @param props Component props.
+* @param props.messages The panel's texts.
 * @param props.row The agent to show.
 * @returns The list item.
 */
-function AgentListItem({ row }) {
+function AgentListItem({ messages, row }) {
 	const tone = STATE_TONE[row.state];
 	return /* @__PURE__ */ jsx(ListItem, {
 		description: rowLocation(row),
-		onPress: () => focusAgent(row),
-		title: rowTitle(row),
+		onPress: () => focusAgent(row, messages),
+		title: rowTitle(row, messages.agentFallback),
 		children: /* @__PURE__ */ jsxs(Row, {
 			align: "center",
 			gap: "xs",
@@ -180,7 +176,7 @@ function AgentListItem({ row }) {
 					tone,
 					weight: "semibold",
 					children: [
-						STATE_LABEL[row.state],
+						messages.states[row.state],
 						" ",
 						/* @__PURE__ */ jsx(RelativeTime, {
 							at: row.stateStartedAt,
@@ -194,7 +190,10 @@ function AgentListItem({ row }) {
 					size: "xs",
 					children: "·"
 				}),
-				/* @__PURE__ */ jsx(AgentKind, { agent: row.agent })
+				/* @__PURE__ */ jsx(AgentKind, {
+					agent: row.agent,
+					fallback: messages.agentKindFallback
+				})
 			]
 		})
 	});
@@ -205,12 +204,14 @@ function AgentListItem({ row }) {
 * on the plain surface. Renders nothing when the group is empty.
 * @param props Component props.
 * @param props.group The group the rows belong to.
+* @param props.messages The panel's texts.
 * @param props.rows The rows to list.
 * @returns The section, or null.
 */
-function AgentGroup({ group, rows }) {
+function AgentGroup({ group, messages, rows }) {
 	if (rows.length === 0) return null;
 	const tone = GROUP_TONE[group];
+	const title = messages.groups[group];
 	return /* @__PURE__ */ jsxs(Stack, {
 		gap: "xs",
 		children: [/* @__PURE__ */ jsx(Box, {
@@ -225,13 +226,13 @@ function AgentGroup({ group, rows }) {
 					size: "sm",
 					tone,
 					weight: "semibold",
-					children: GROUP_TITLE[group]
+					children: title
 				}), /* @__PURE__ */ jsx(Badge, {
 					tone,
 					children: rows.length
 				})]
 			})
-		}), groupByProject(rows).map((project) => /* @__PURE__ */ jsxs(Stack, {
+		}), groupByProject(rows, messages.noProject).map((project) => /* @__PURE__ */ jsxs(Stack, {
 			gap: "none",
 			children: [/* @__PURE__ */ jsx(Box, {
 				paddingX: "sm",
@@ -243,8 +244,11 @@ function AgentGroup({ group, rows }) {
 					children: project.name
 				})
 			}), /* @__PURE__ */ jsx(List, {
-				label: `${GROUP_TITLE[group]} · ${project.name}`,
-				children: project.rows.map((row) => /* @__PURE__ */ jsx(AgentListItem, { row }, row.key))
+				label: messages.listLabel(title, project.name),
+				children: project.rows.map((row) => /* @__PURE__ */ jsx(AgentListItem, {
+					messages,
+					row
+				}, row.key))
 			})]
 		}, project.name))]
 	});
@@ -254,28 +258,30 @@ function AgentGroup({ group, rows }) {
 * The body of the selected tab: a placeholder while loading, an empty state, or the groups.
 * @param props Component props.
 * @param props.data The latest snapshot, or null while loading.
+* @param props.messages The panel's texts.
 * @param props.selected The selected filter.
 * @returns The tab content.
 */
-function AgentsContent({ data, selected }) {
+function AgentsContent({ data, messages, selected }) {
 	if (data === null) return /* @__PURE__ */ jsx(Skeleton, {
-		label: "Loading agents",
+		label: messages.loadingAgents,
 		lines: 3,
 		shape: "text"
 	});
 	const rows = filterRows(data.rows, selected);
 	if (rows.length === 0) {
-		const none = data.rows.length === 0;
+		const empty = data.rows.length === 0 ? messages.emptyNoAgents : messages.emptyNoMatch;
 		return /* @__PURE__ */ jsx(EmptyState, {
-			description: none ? "Start an agent in any workspace and it shows up here." : "No agent is in this state right now.",
-			icon: none ? "bot" : "check",
-			title: none ? "No agents running" : "Nothing here"
+			description: empty.description,
+			icon: data.rows.length === 0 ? "bot" : "check",
+			title: empty.title
 		});
 	}
 	return /* @__PURE__ */ jsx(Stack, {
 		gap: "md",
 		children: GROUPS.map((group) => /* @__PURE__ */ jsx(AgentGroup, {
 			group,
+			messages,
 			rows: rows.filter((row) => groupOf(row.state) === group)
 		}, group))
 	});
@@ -285,10 +291,11 @@ function AgentsContent({ data, selected }) {
 * The panel title over a one-line summary: what needs the person, then what runs and is done.
 * @param props Component props.
 * @param props.counts Agent counts per group.
+* @param props.messages The panel's texts.
 * @returns The header.
 */
-function PanelHeader({ counts }) {
-	const rest = [counts.running > 0 ? `${counts.running} running` : null, counts.done > 0 ? `${counts.done} done` : null].filter(Boolean).join(" · ");
+function PanelHeader({ counts, messages }) {
+	const rest = [counts.running > 0 ? messages.runningCount(counts.running) : null, counts.done > 0 ? messages.doneCount(counts.done) : null].filter(Boolean).join(" · ");
 	return /* @__PURE__ */ jsxs(Stack, {
 		gap: "none",
 		children: [/* @__PURE__ */ jsx(Heading, {
@@ -297,20 +304,20 @@ function PanelHeader({ counts }) {
 		}), counts.total === 0 ? /* @__PURE__ */ jsx(Text, {
 			muted: true,
 			size: "xs",
-			children: "No agents yet"
+			children: messages.noAgentsYet
 		}) : /* @__PURE__ */ jsxs(Row, {
 			gap: "xs",
 			wrap: true,
-			children: [counts.attention > 0 ? /* @__PURE__ */ jsxs(Text, {
+			children: [counts.attention > 0 ? /* @__PURE__ */ jsx(Text, {
 				size: "xs",
 				tone: "warning",
 				weight: "semibold",
-				children: [counts.attention, " need you"]
+				children: messages.needYouCount(counts.attention)
 			}) : /* @__PURE__ */ jsx(Text, {
 				size: "xs",
 				tone: "success",
 				weight: "semibold",
-				children: "All clear"
+				children: messages.allClear
 			}), rest ? /* @__PURE__ */ jsxs(Text, {
 				muted: true,
 				size: "xs",
@@ -318,6 +325,174 @@ function PanelHeader({ counts }) {
 			}) : null]
 		})]
 	});
+}
+// src/shared/locale.ts
+/**
+* Picks the text table for a locale Orca reports, by its language subtag.
+* @param tag Orca's BCP-47 UI language, such as `pt-BR` or `es-ES`.
+* @returns A shipped locale; English when the language has no table.
+*/
+function resolveLocale(tag) {
+	switch (tag?.trim().toLowerCase().split(/[-_]/)[0]) {
+		case "es": return "es-ES";
+		case "pt": return "pt-BR";
+		default: return "en";
+	}
+}
+// src/shared/messages.ts
+const MESSAGES = {
+	en: {
+		agentFallback: "Agent",
+		agentKindFallback: "agent",
+		allClear: "All clear",
+		allFilter: "All",
+		couldNotLoadAgents: (reason) => `Could not load agents: ${reason}`,
+		couldNotOpen: (title, reason) => `Could not open ${title}: ${reason}`,
+		doneCount: (count) => `${count} done`,
+		emptyNoAgents: {
+			description: "Start an agent in any workspace and it shows up here.",
+			title: "No agents running"
+		},
+		emptyNoMatch: {
+			description: "No agent is in this state right now.",
+			title: "Nothing here"
+		},
+		filterAgents: "Filter agents",
+		groups: {
+			attention: "Needs you",
+			done: "Done",
+			running: "Running"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Loading agents",
+		needYouCount: (count) => `${count} need you`,
+		noAgentsYet: "No agents yet",
+		noProject: "No project",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "An agent finished" : `${count} agents finished`,
+			needsYouTitle: (count) => count === 1 ? "An agent needs you" : `${count} agents need you`
+		},
+		runningCount: (count) => `${count} running`,
+		states: {
+			blocked: "Blocked",
+			done: "Finished",
+			waiting: "Waiting",
+			working: "Working"
+		},
+		statusBar: {
+			done: (count) => `${count} done`,
+			needYou: (count) => `${count} need you`,
+			noAgents: "No agents",
+			running: (count) => `${count} running`,
+			tooltip: ({ attention, done, running }) => `${attention} need you · ${running} running · ${done} done`
+		},
+		truncatedList: "Orca cut its workspace list short, so some agents may be missing."
+	},
+	"es-ES": {
+		agentFallback: "Agente",
+		agentKindFallback: "agente",
+		allClear: "Todo en orden",
+		allFilter: "Todos",
+		couldNotLoadAgents: (reason) => `No se pudieron cargar los agentes: ${reason}`,
+		couldNotOpen: (title, reason) => `No se pudo abrir ${title}: ${reason}`,
+		doneCount: (count) => `${count} ${count === 1 ? "finalizado" : "finalizados"}`,
+		emptyNoAgents: {
+			description: "Inicia un agente en cualquier espacio de trabajo y aparecerá aquí.",
+			title: "No hay agentes en ejecución"
+		},
+		emptyNoMatch: {
+			description: "Ningún agente está en este estado ahora mismo.",
+			title: "No hay nada aquí"
+		},
+		filterAgents: "Filtrar agentes",
+		groups: {
+			attention: "Te necesita",
+			done: "Finalizados",
+			running: "En ejecución"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Cargando agentes",
+		needYouCount: (count) => `${count} ${count === 1 ? "te necesita" : "te necesitan"}`,
+		noAgentsYet: "Aún no hay agentes",
+		noProject: "Sin proyecto",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "Un agente ha terminado" : `${count} agentes han terminado`,
+			needsYouTitle: (count) => count === 1 ? "Un agente te necesita" : `${count} agentes te necesitan`
+		},
+		runningCount: (count) => `${count} en ejecución`,
+		states: {
+			blocked: "Bloqueado",
+			done: "Finalizado",
+			waiting: "Esperando",
+			working: "Trabajando"
+		},
+		statusBar: {
+			done: (count) => `${count} ${count === 1 ? "finalizado" : "finalizados"}`,
+			needYou: (count) => `${count} ${count === 1 ? "te necesita" : "te necesitan"}`,
+			noAgents: "Ningún agente",
+			running: (count) => `${count} en ejecución`,
+			tooltip: ({ attention, done, running }) => `${attention} ${attention === 1 ? "te necesita" : "te necesitan"} · ${running} en ejecución · ${done} ${done === 1 ? "finalizado" : "finalizados"}`
+		},
+		truncatedList: "Orca acortó la lista de espacios de trabajo, así que puede que falten agentes."
+	},
+	"pt-BR": {
+		agentFallback: "Agente",
+		agentKindFallback: "agente",
+		allClear: "Tudo em dia",
+		allFilter: "Todos",
+		couldNotLoadAgents: (reason) => `Não foi possível carregar os agentes: ${reason}`,
+		couldNotOpen: (title, reason) => `Não foi possível abrir ${title}: ${reason}`,
+		doneCount: (count) => `${count} ${count === 1 ? "concluído" : "concluídos"}`,
+		emptyNoAgents: {
+			description: "Inicie um agente em qualquer espaço de trabalho e ele aparecerá aqui.",
+			title: "Nenhum agente em execução"
+		},
+		emptyNoMatch: {
+			description: "Nenhum agente está neste estado no momento.",
+			title: "Nada aqui"
+		},
+		filterAgents: "Filtrar agentes",
+		groups: {
+			attention: "Precisa de você",
+			done: "Concluídos",
+			running: "Em execução"
+		},
+		listLabel: (group, project) => `${group} · ${project}`,
+		loadingAgents: "Carregando agentes",
+		needYouCount: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de você`,
+		noAgentsYet: "Nenhum agente ainda",
+		noProject: "Sem projeto",
+		notifications: {
+			body: (workspace, titles) => workspace ? `${workspace}: ${titles}` : titles,
+			finishedTitle: (count) => count === 1 ? "Um agente finalizou" : `${count} agentes finalizaram`,
+			needsYouTitle: (count) => count === 1 ? "Um agente precisa de você" : `${count} agentes precisam de você`
+		},
+		runningCount: (count) => `${count} em execução`,
+		states: {
+			blocked: "Bloqueado",
+			done: "Finalizado",
+			waiting: "Aguardando",
+			working: "Trabalhando"
+		},
+		statusBar: {
+			done: (count) => `${count} ${count === 1 ? "concluído" : "concluídos"}`,
+			needYou: (count) => `${count} ${count === 1 ? "precisa" : "precisam"} de você`,
+			noAgents: "Nenhum agente",
+			running: (count) => `${count} em execução`,
+			tooltip: ({ attention, done, running }) => `${attention} ${attention === 1 ? "precisa" : "precisam"} de você · ${running} em execução · ${done} ${done === 1 ? "concluído" : "concluídos"}`
+		},
+		truncatedList: "O Orca encurtou a lista de espaços de trabalho, então alguns agentes podem estar faltando."
+	}
+};
+/**
+* The texts for Orca's UI language, falling back to English.
+* @param tag Orca's BCP-47 UI language.
+* @returns The matching text table.
+*/
+function messagesFor(tag) {
+	return MESSAGES[resolveLocale(tag)];
 }
 // src/shared/row-counts.ts
 /**
@@ -343,10 +518,11 @@ function countRows(rows) {
 */
 function setup(ctx) {
 	ctx.subscriptions.push(plugin.on("agents.changed", (next) => set(snapshotAtom, next)));
-	plugin.request("agents.snapshot").then((next) => set(snapshotAtom, next), (error) => {
+	const loadSnapshot = () => plugin.request("agents.snapshot").then((next) => set(snapshotAtom, next), (error) => {
 		const reason = error instanceof Error ? error.message : String(error);
-		set(failureAtom, `Could not load agents: ${reason}`);
+		set(failureAtom, messagesFor(env.locale).couldNotLoadAgents(reason));
 	});
+	plugin.request("ui.locale", { locale: env.locale }).catch(() => void 0).then(loadSnapshot);
 }
 // src/panel/panel-page.tsx
 /**
@@ -357,35 +533,40 @@ function Panel() {
 	const data = read(snapshotAtom);
 	const selected = read(filterAtom);
 	const error = read(failureAtom);
+	const messages = messagesFor(env.locale);
 	const tab = (value, label) => /* @__PURE__ */ jsx(Tab, {
 		label,
 		value,
 		children: selected === value ? /* @__PURE__ */ jsx(AgentsContent, {
 			data,
+			messages,
 			selected
 		}) : null
 	}, value);
 	return /* @__PURE__ */ jsxs(Stack, {
 		gap: "md",
 		children: [
-			/* @__PURE__ */ jsx(PanelHeader, { counts: countRows(data?.rows ?? []) }),
+			/* @__PURE__ */ jsx(PanelHeader, {
+				counts: countRows(data?.rows ?? []),
+				messages
+			}),
 			error ? /* @__PURE__ */ jsx(Callout, {
 				tone: "danger",
 				children: error
 			}) : null,
 			data?.truncated ? /* @__PURE__ */ jsx(Callout, {
 				tone: "warning",
-				children: "Orca cut its workspace list short, so some agents may be missing."
+				children: messages.truncatedList
 			}) : null,
 			/* @__PURE__ */ jsxs(Tabs, {
-				label: "Filter agents",
+				label: messages.filterAgents,
 				onChange: (value) => set(filterAtom, asFilter(value)),
 				value: selected,
 				children: [
-					tab("all", "All"),
-					tab("attention", "Needs you"),
-					tab("running", "Running"),
-					tab("done", "Done")
+					tab("all", messages.allFilter),
+					tab("attention", messages.groups.attention),
+					tab("running", messages.groups.running),
+					tab("done", messages.groups.done)
 				]
 			})
 		]

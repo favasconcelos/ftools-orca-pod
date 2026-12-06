@@ -9,6 +9,7 @@ test('names a row by title, then task, then agent kind', () => {
   assert.equal(rowTitle({ ...row, task: 'Fix it', title: ' ' }), 'Fix it');
   assert.equal(rowTitle({ ...row, task: null, title: null }), 'claude');
   assert.equal(rowTitle({ ...row, agent: null, task: null, title: null }), 'Agent');
+  assert.equal(rowTitle({ ...row, agent: null, task: null, title: null }, 'Agente'), 'Agente');
 });
 
 test('shows the branch only when it differs from the workspace name', () => {

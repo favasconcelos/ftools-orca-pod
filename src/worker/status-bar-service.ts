@@ -1,5 +1,6 @@
 import type { OrcaWorkerApi } from 'orca/worker';
 
+import type { Messages } from '@/shared/messages';
 import type { AgentRow } from '@/shared/protocol';
 import { countRows } from '@/shared/row-counts';
 
@@ -7,17 +8,18 @@ import { countRows } from '@/shared/row-counts';
  * Writes the dashboard counts to the plugin's `summary` status bar item.
  * @param orca The worker API.
  * @param rows Every agent row.
+ * @param messages The worker's texts.
  * @returns Resolves once the host has applied the update.
  */
-export async function updateStatusBar(orca: OrcaWorkerApi, rows: readonly AgentRow[]): Promise<void> {
+export async function updateStatusBar(orca: OrcaWorkerApi, rows: readonly AgentRow[], messages: Messages): Promise<void> {
   const counts = countRows(rows);
-  const tooltip = `${counts.attention} need you · ${counts.running} running · ${counts.done} done`;
+  const tooltip = messages.statusBar.tooltip(counts);
   const id = 'summary';
   if (counts.total === 0) {
     await orca.host.call('statusBar.update', {
       icon: 'agent',
       id,
-      text: 'No agents',
+      text: messages.statusBar.noAgents,
       tone: 'neutral',
       tooltip,
     });
@@ -25,7 +27,7 @@ export async function updateStatusBar(orca: OrcaWorkerApi, rows: readonly AgentR
     await orca.host.call('statusBar.update', {
       icon: 'warning',
       id,
-      text: `${counts.attention} need you`,
+      text: messages.statusBar.needYou(counts.attention),
       tone: 'warning',
       tooltip,
     });
@@ -33,7 +35,7 @@ export async function updateStatusBar(orca: OrcaWorkerApi, rows: readonly AgentR
     await orca.host.call('statusBar.update', {
       icon: 'activity',
       id,
-      text: `${counts.running} running`,
+      text: messages.statusBar.running(counts.running),
       tone: 'accent',
       tooltip,
     });
@@ -41,7 +43,7 @@ export async function updateStatusBar(orca: OrcaWorkerApi, rows: readonly AgentR
     await orca.host.call('statusBar.update', {
       icon: 'check',
       id,
-      text: `${counts.done} done`,
+      text: messages.statusBar.done(counts.done),
       tone: 'success',
       tooltip,
     });
