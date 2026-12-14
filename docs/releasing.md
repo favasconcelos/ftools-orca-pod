@@ -61,5 +61,6 @@ Do not move or delete a published tag: the directory pins the commit and file ha
 
 - `.github/workflows/ci.yml` runs on every push to `main` and every pull request: lint, typecheck, build and the `dist/` drift check.
 - `.github/workflows/release.yml` runs on `vX.Y.Z` tags: the same checks, version and image checks, then the GitHub release.
+- `.github/dependabot.yml` opens weekly pull requests for GitHub Actions and npm devDependencies. Minor and patch updates are grouped; majors stay separate.
 
-All actions are pinned to a full commit SHA. When updating one, look up the latest release, resolve its tag to a commit and keep the version in the trailing comment.
+All actions are pinned to a full commit SHA; keep the version in the trailing comment.
