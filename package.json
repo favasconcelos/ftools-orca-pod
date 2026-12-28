@@ -19,11 +19,11 @@
     "build:tests": "tsdown -F tests"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.8",
+    "@biomejs/biome": "2.6.11",
     "@favasconcelos/biome-config": "3.0.0",
     "@types/node": "24.19.2",
-    "tsdown": "0.23.7",
-    "typescript": "7.0.2"
+    "tsdown": "0.23.11",
+    "typescript": "7.1.2"
   },
   "engines": {
     "node": ">=22"
